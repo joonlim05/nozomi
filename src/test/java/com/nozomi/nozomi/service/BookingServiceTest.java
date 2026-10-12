@@ -2,19 +2,22 @@ package com.nozomi.nozomi.service;
 
 import com.nozomi.controller.BookingRequest;
 import com.nozomi.models.Seat;
+import com.nozomi.models.Station;
 import com.nozomi.models.Train;
-import com.nozomi.repository.BookingRepository;
-import com.nozomi.repository.SeatRepository;
-import com.nozomi.repository.TrainRepository;
-import com.nozomi.repository.TrainStopRepository;
+import com.nozomi.models.TrainStop;
+import com.nozomi.repository.*;
 import com.nozomi.service.BookingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -23,49 +26,21 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
+@Transactional
 public class BookingServiceTest {
     @Autowired
     private BookingService bookingService;
 
     @Autowired
-    private SeatRepository seatRepository;
-
-    @Autowired
     private BookingRepository bookingRepository;
 
-    @Autowired
-    private TrainRepository trainRepository;
-
-    @Autowired
-    private TrainStopRepository trainStopRepository;
-
-    private final LocalDateTime travelDate = LocalDateTime.of(2026, 10, 15, 8, 30);
-
-    @BeforeEach
-    void setUp() {
-        bookingRepository.deleteAll();
-        seatRepository.deleteAll();
-        trainStopRepository.deleteAll();
-        trainRepository.deleteAll();
-
-        Train train = Train.builder()
-                .trainName("Nozomi1")
-                .build();
-        trainRepository.save(train);
-
-        Seat seat = Seat.builder()
-                .train(train)
-                .carNumber(3)
-                .seatNumber("12A")
-                .build();
-        seatRepository.save(seat);
-    }
+    private final LocalDate travelDate = LocalDate.now().plusDays(1);
 
     @Test
     @DisplayName("1. Happy path: successfully book an available seat")
     void bookSeat_success() {
         BookingRequest request = new BookingRequest(
-                "Nozomi1", 3, "12A", "user_1", travelDate
+                "Nozomi1", "TYO", "OSA", 3, "12A", "user_123", travelDate
         );
 
         Long bookingId = bookingService.bookSeat(request);
@@ -78,7 +53,7 @@ public class BookingServiceTest {
     @DisplayName("2. Error handling: throw exception if seat does not exist")
     void bookSeat_seatNotFound() {
         BookingRequest request = new BookingRequest(
-                "Nozomi1", 3, "99Z", "user_1", travelDate // "99Z" was not seeded
+                "Nozomi1", "TYO", "OSA", 3, "99Z", "user_123", travelDate// "99Z" was not seeded
         );
 
         IllegalArgumentException ex = assertThrows(
@@ -94,10 +69,10 @@ public class BookingServiceTest {
     @DisplayName("3. Sequential check: second booking fails when seat is already taken")
     void bookSeat_alreadyBooked_sequential() {
         BookingRequest firstRequest = new BookingRequest(
-                "Nozomi1", 3, "12A", "user_1", travelDate
+                "Nozomi1", "TYO", "OSA", 3, "12A", "user_123", travelDate
         );
         BookingRequest secondRequest = new BookingRequest(
-                "Nozomi1", 3, "12A", "user_2", travelDate
+                "Nozomi1", "TYO", "OSA", 3, "12A", "user_123", travelDate
         );
 
         // First user books successfully
@@ -109,7 +84,7 @@ public class BookingServiceTest {
                 () -> bookingService.bookSeat(secondRequest)
         );
 
-        assertTrue(ex.getMessage().contains("already taken"));
+        assertTrue(ex.getMessage().contains("already booked"));
         assertEquals(1, bookingRepository.count());
     }
 
@@ -134,7 +109,7 @@ public class BookingServiceTest {
                     startGate.await(); // Wait here until startGate.countDown() is called
 
                     BookingRequest request = new BookingRequest(
-                            "Nozomi1", 3, "12A", userId, travelDate
+                            "Nozomi1", "TYO", "OSA", 3, "12A", "user_123", travelDate
                     );
                     bookingService.bookSeat(request);
                     successCount.incrementAndGet();

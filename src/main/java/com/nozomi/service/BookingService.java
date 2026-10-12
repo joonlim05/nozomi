@@ -3,6 +3,7 @@ package com.nozomi.service;
 import com.nozomi.controller.BookingRequest;
 import com.nozomi.models.Booking;
 import com.nozomi.models.Seat;
+import com.nozomi.models.SeatAvailability;
 import com.nozomi.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

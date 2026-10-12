@@ -15,12 +15,14 @@ public interface SeatAvailabilityRepository extends JpaRepository<SeatAvailabili
                 UPDATE seat_availability
                 SET bitmap = (bitmap | :requestMask)
                 WHERE seat_id = :seat_id
-                AND travelDate = :travelDate
+                AND travel_date = :travel_date
                 AND (bitmap & :requestMask) = 0
             """, nativeQuery = true)
     int tryOccupySeat(
             Long seat_id,
             int requestMask,
-            LocalDate travelDate
+            LocalDate travel_date
     );
+
+    Optional<SeatAvailability> findBySeatAndTravelDate(Seat seat, LocalDate localDate);
 }

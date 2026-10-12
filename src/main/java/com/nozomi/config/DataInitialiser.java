@@ -1,17 +1,12 @@
 package com.nozomi.config;
 
-import com.nozomi.models.Seat;
-import com.nozomi.models.Station;
-import com.nozomi.models.Train;
-import com.nozomi.models.TrainStop;
-import com.nozomi.repository.SeatRepository;
-import com.nozomi.repository.StationRepository;
-import com.nozomi.repository.TrainRepository;
-import com.nozomi.repository.TrainStopRepository;
+import com.nozomi.models.*;
+import com.nozomi.repository.*;
 import org.jspecify.annotations.NonNull;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,17 +18,19 @@ public class DataInitialiser implements CommandLineRunner {
     private final TrainRepository trainRepository;
     private final TrainStopRepository trainStopRepository;
     private final SeatRepository seatRepository;
+    private final SeatAvailabilityRepository seatAvailabilityRepository;
 
     // this is the class CONSTRUCTOR
     public DataInitialiser(
             StationRepository stationRepository,
             TrainRepository trainRepository,
-            TrainStopRepository trainStopRepository, SeatRepository seatRepository
+            TrainStopRepository trainStopRepository, SeatRepository seatRepository, SeatAvailabilityRepository seatAvailabilityRepository
     ) {
         this.stationRepository = stationRepository;
         this.trainRepository = trainRepository;
         this.trainStopRepository = trainStopRepository;
         this.seatRepository = seatRepository;
+        this.seatAvailabilityRepository = seatAvailabilityRepository;
     }
 
     // this is used to run the actual data seeding procedure. @Override is for safety check (ie. typo)
@@ -54,7 +51,7 @@ public class DataInitialiser implements CommandLineRunner {
         stationRepository.saveAll(List.of(tokyo, shinagawa, shinYokohama, nagoya, kyoto, shinOsaka));
 
 
-        Train nozomi1 = new Train("Nozomi 1");
+        Train nozomi1 = new Train("Nozomi1");
         trainRepository.save(nozomi1);
 
         // null arrival for origin, null departure for terminus
@@ -69,7 +66,7 @@ public class DataInitialiser implements CommandLineRunner {
 
         trainStopRepository.saveAll(stops);
 
-        // i'm creating all the seats in memory then sending them one shot to the db
+        // creating all the seats in memory then sending them one shot to the db
         List<Seat> seats = new ArrayList<>();
         char[] letters = {'A', 'B', 'C', 'D', 'E'};
 
@@ -83,6 +80,18 @@ public class DataInitialiser implements CommandLineRunner {
             }
         }
 
-        seatRepository.saveAll(seats);
+        List<Seat> savedSeats = seatRepository.saveAll(seats);
+        LocalDate travelDate = LocalDate.now().plusDays(1);
+
+        // this is to seed the seat availabilities (we simulate only for tmr date) and is essentially a condensed for loop
+        List<SeatAvailability> availabilities = savedSeats.stream()
+                .map(seat -> SeatAvailability.builder()
+                        .seat(seat)
+                        .travelDate(travelDate)
+                        .bitmap(0)
+                        .build())
+                .toList();
+
+        seatAvailabilityRepository.saveAll(availabilities);
     }
 }
